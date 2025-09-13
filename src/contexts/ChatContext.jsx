@@ -26,7 +26,9 @@ const ACTIONS = {
   CLEAR_ERROR: 'CLEAR_ERROR',
   ADD_SESSION: 'ADD_SESSION',
   SET_SESSIONS: 'SET_SESSIONS',
-  UPDATE_STREAMING_MESSAGE: 'UPDATE_STREAMING_MESSAGE'
+  UPDATE_STREAMING_MESSAGE: 'UPDATE_STREAMING_MESSAGE',
+  DELETE_SESSION: 'DELETE_SESSION',
+  CLEAR_ALL_SESSIONS: 'CLEAR_ALL_SESSIONS'
 }
 
 // Reducer
@@ -104,6 +106,24 @@ const chatReducer = (state, action) => {
             ? { ...msg, content: action.payload }
             : msg
         )
+      }
+    
+    case ACTIONS.DELETE_SESSION:
+      const filteredSessions = state.sessions.filter(session => session.id !== action.payload)
+      return {
+        ...state,
+        sessions: filteredSessions,
+        // If we're deleting the current session, clear it and messages
+        currentSessionId: state.currentSessionId === action.payload ? null : state.currentSessionId,
+        messages: state.currentSessionId === action.payload ? [] : state.messages
+      }
+    
+    case ACTIONS.CLEAR_ALL_SESSIONS:
+      return {
+        ...state,
+        currentSessionId: null,
+        messages: [],
+        sessions: []
       }
     
     default:
@@ -339,6 +359,41 @@ export const ChatProvider = ({ children }) => {
     dispatch({ type: ACTIONS.CLEAR_ERROR })
   }
 
+  const deleteSession = async (sessionId) => {
+    try {
+      await sessionService.deleteSession(sessionId)
+      
+      // Update state to remove the session
+      dispatch({ type: ACTIONS.DELETE_SESSION, payload: sessionId })
+      
+      // If we deleted the current session, create a new one
+      if (state.currentSessionId === sessionId) {
+        await createNewSession()
+      }
+    } catch (error) {
+      console.error('Failed to delete session:', error)
+      dispatch({ type: ACTIONS.SET_ERROR, payload: 'Failed to delete chat session' })
+    }
+  }
+
+  const deleteAllSessions = async () => {
+    try {
+      await sessionService.deleteAllSessions()
+      
+      // Clear localStorage
+      storage.remove('currentSessionId')
+      
+      // Clear state
+      dispatch({ type: ACTIONS.CLEAR_ALL_SESSIONS })
+      
+      // Create a new session
+      await createNewSession()
+    } catch (error) {
+      console.error('Failed to delete all sessions:', error)
+      dispatch({ type: ACTIONS.SET_ERROR, payload: 'Failed to delete chat history' })
+    }
+  }
+
   const value = {
     ...state,
     sendMessage,
@@ -346,6 +401,8 @@ export const ChatProvider = ({ children }) => {
     createNewSession,
     switchToSession,
     loadAllSessions,
+    deleteSession,
+    deleteAllSessions,
     toggleTheme,
     clearError
   }

@@ -63,6 +63,42 @@ export const sessionService = {
     
     if (error) throw error
     return data || []
+  },
+
+  async deleteSession(sessionId) {
+    // First delete all messages from the session
+    const { error: messagesError } = await supabase
+      .from(TABLES.MESSAGES)
+      .delete()
+      .eq('session_id', sessionId)
+    
+    if (messagesError) throw messagesError
+    
+    // Then delete the session
+    const { error: sessionError } = await supabase
+      .from(TABLES.SESSIONS)
+      .delete()
+      .eq('id', sessionId)
+    
+    if (sessionError) throw sessionError
+  },
+
+  async deleteAllSessions() {
+    // First delete all messages from all sessions
+    const { error: messagesError } = await supabase
+      .from(TABLES.MESSAGES)
+      .delete()
+      .gte('created_at', '1970-01-01') // Delete all rows by using a condition that matches all
+    
+    if (messagesError) throw messagesError
+    
+    // Then delete all sessions
+    const { error: sessionsError } = await supabase
+      .from(TABLES.SESSIONS)
+      .delete()
+      .gte('created_at', '1970-01-01') // Delete all rows by using a condition that matches all
+    
+    if (sessionsError) throw sessionsError
   }
 }
 

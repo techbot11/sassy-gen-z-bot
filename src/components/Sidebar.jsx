@@ -1,9 +1,12 @@
 import React, { useState } from 'react'
 import { useChat } from '../contexts/ChatContext'
+import ConfirmDialog from './ConfirmDialog'
 
 const Sidebar = ({ isOpen, onToggle }) => {
-  const { sessions, currentSessionId, createNewSession, switchToSession } = useChat()
+  const { sessions, currentSessionId, createNewSession, switchToSession, deleteSession, deleteAllSessions } = useChat()
   const [isCreatingNew, setIsCreatingNew] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [sessionToDelete, setSessionToDelete] = useState(null)
 
   const handleNewChat = async () => {
     setIsCreatingNew(true)
@@ -44,6 +47,21 @@ const Sidebar = ({ isOpen, onToggle }) => {
     if (diffDays === 2) return 'Yesterday'
     if (diffDays <= 7) return `${diffDays - 1} days ago`
     return date.toLocaleDateString()
+  }
+
+  const handleDeleteAllSessions = async () => {
+    setShowDeleteConfirm(false)
+    await deleteAllSessions()
+  }
+
+  const handleDeleteSession = async (sessionId) => {
+    setSessionToDelete(null)
+    await deleteSession(sessionId)
+  }
+
+  const handleDeleteClick = (e, sessionId) => {
+    e.stopPropagation() // Prevent session selection
+    setSessionToDelete(sessionId)
   }
 
   return (
@@ -120,35 +138,49 @@ const Sidebar = ({ isOpen, onToggle }) => {
           ) : (
             <div className="space-y-2">
               {sessions.map((session) => (
-                <button
-                  key={session.id}
-                  onClick={() => handleChatSelect(session.id)}
-                  className={`w-full text-left p-3 rounded-lg transition-colors duration-200 group
-                    ${currentSessionId === session.id 
-                      ? 'bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800' 
-                      : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'
-                    }
-                  `}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <h3 className={`font-medium text-sm truncate
-                        ${currentSessionId === session.id 
-                          ? 'text-primary-700 dark:text-primary-300' 
-                          : 'text-slate-800 dark:text-slate-200'
-                        }
-                      `}>
-                        {getChatName(session)}
-                      </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        {formatDate(session.updated_at || session.created_at)}
-                      </p>
+                <div key={session.id} className="relative group">
+                  <button
+                    onClick={() => handleChatSelect(session.id)}
+                    className={`w-full text-left p-3 rounded-lg transition-colors duration-200
+                      ${currentSessionId === session.id 
+                        ? 'bg-primary-50 dark:bg-primary-900/20 border border-primary-200 dark:border-primary-800' 
+                        : 'hover:bg-slate-50 dark:hover:bg-slate-700/50'
+                      }
+                    `}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0 pr-8">
+                        <h3 className={`font-medium text-sm truncate
+                          ${currentSessionId === session.id 
+                            ? 'text-primary-700 dark:text-primary-300' 
+                            : 'text-slate-800 dark:text-slate-200'
+                          }
+                        `}>
+                          {getChatName(session)}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                          {formatDate(session.updated_at || session.created_at)}
+                        </p>
+                      </div>
+                      {currentSessionId === session.id && (
+                        <div className="w-2 h-2 bg-primary-500 rounded-full flex-shrink-0 mt-2" />
+                      )}
                     </div>
-                    {currentSessionId === session.id && (
-                      <div className="w-2 h-2 bg-primary-500 rounded-full flex-shrink-0 mt-2" />
-                    )}
-                  </div>
-                </button>
+                  </button>
+                  {/* Delete button */}
+                  <button
+                    onClick={(e) => handleDeleteClick(e, session.id)}
+                    className="absolute top-2 right-2 p-1.5 rounded-md opacity-0 group-hover:opacity-100 
+                             hover:bg-red-100 dark:hover:bg-red-900/30 text-red-500 dark:text-red-400 
+                             transition-all duration-200 z-10"
+                    title="Delete chat"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
+                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -156,11 +188,50 @@ const Sidebar = ({ isOpen, onToggle }) => {
 
         {/* Footer */}
         <div className="p-4 border-t border-slate-200 dark:border-slate-700 flex-shrink-0">
-          <div className="text-xs text-slate-500 dark:text-slate-400 text-center">
+          <div className="text-xs text-slate-500 dark:text-slate-400 text-center mb-3">
             {sessions.length} {sessions.length === 1 ? 'conversation' : 'conversations'}
           </div>
+          {sessions.length > 0 && (
+            <button
+              onClick={() => setShowDeleteConfirm(true)}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 
+                       text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 
+                       border border-red-200 dark:border-red-800 rounded-lg 
+                       transition-colors duration-200 text-sm font-medium"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} 
+                      d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+              Delete All Chats
+            </button>
+          )}
         </div>
       </div>
+      
+      {/* Delete All Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={showDeleteConfirm}
+        onClose={() => setShowDeleteConfirm(false)}
+        onConfirm={handleDeleteAllSessions}
+        title="Delete All Chat History"
+        message="Are you sure you want to delete all your chat conversations? This action cannot be undone and will permanently remove all messages and chat history."
+        confirmText="Delete All"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
+      
+      {/* Delete Individual Session Confirmation Dialog */}
+      <ConfirmDialog
+        isOpen={sessionToDelete !== null}
+        onClose={() => setSessionToDelete(null)}
+        onConfirm={() => handleDeleteSession(sessionToDelete)}
+        title="Delete Chat"
+        message="Are you sure you want to delete this chat conversation? This action cannot be undone and will permanently remove all messages in this chat."
+        confirmText="Delete Chat"
+        cancelText="Cancel"
+        isDestructive={true}
+      />
     </>
   )
 }
